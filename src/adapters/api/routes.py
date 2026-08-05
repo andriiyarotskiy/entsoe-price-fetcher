@@ -1,0 +1,72 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from src.adapters.api.dependencies import get_fetch_use_case, get_price_repository
+from src.adapters.api.schemas import DayAheadPriceOut, FetchResultOut
+from src.adapters.db.repository import PriceRepository
+from src.application.fetch_day_ahead_prices import FetchDayAheadPricesUseCase
+from src.domain.markets import to_local
+
+router = APIRouter(prefix="/prices", tags=["prices"])
+
+
+def _require_aware(value: datetime | None, param_name: str) -> None:
+    """Reject naive datetimes instead of letting them be silently
+    interpreted as UTC by the database driver - a caller who meant a local
+    market time (e.g. Portugal without an offset) would otherwise get a
+    wrong, unflagged result."""
+    if value is not None and value.tzinfo is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{param_name} must include a UTC offset (e.g. '+01:00' or 'Z')",
+        )
+
+
+@router.post("/fetch")
+async def fetch_prices(
+    use_case: FetchDayAheadPricesUseCase = Depends(get_fetch_use_case),
+) -> dict[str, FetchResultOut]:
+    """Fetch and store the previous month's day-ahead prices for every registered market."""
+    results = await use_case.execute()
+    return {
+        country_code: FetchResultOut(status=result.status, detail=result.detail)
+        for country_code, result in results.items()
+    }
+
+
+tzinfo_example = ZoneInfo("Europe/Madrid")
+
+
+@router.get("", response_model=list[DayAheadPriceOut])
+async def list_prices(
+    country_code: str | None = Query(
+        None, json_schema_extra={"example": "ES"}, description="ISO 3166-1 alpha-2 country code"
+    ),
+    start: datetime | None = Query(
+        None,
+        json_schema_extra={"example": datetime(2026, 7, 1, tzinfo=tzinfo_example)},
+        description="Start of the time range (inclusive). Must include a UTC offset.",
+    ),
+    end: datetime | None = Query(
+        None,
+        description="End of the time range (exclusive). Must include a UTC offset.",
+        json_schema_extra={"example": datetime(2026, 8, 1, tzinfo=tzinfo_example)},
+    ),
+    repository: PriceRepository = Depends(get_price_repository),
+) -> list[DayAheadPriceOut]:
+    """Read stored prices, optionally filtered by country and/or time range."""
+    _require_aware(start, "start")
+    _require_aware(end, "end")
+    prices = await repository.get_prices(country_code, start, end)
+    return [
+        DayAheadPriceOut(
+            country_code=price.country_code,
+            timestamp=to_local(price.timestamp, price.country_code),
+            price=price.price,
+            currency=price.currency,
+            resolution=price.resolution,
+        )
+        for price in prices
+    ]
