@@ -14,8 +14,9 @@ END = datetime(2026, 6, 30, 22, tzinfo=UTC)
 
 
 @pytest.fixture
-def client():
-    return EntsoEClient(api_key="test-key")
+async def client():
+    async with httpx.AsyncClient() as http_client:
+        yield EntsoEClient(http_client=http_client, api_key="test-key")
 
 
 @respx.mock

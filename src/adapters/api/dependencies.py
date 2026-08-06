@@ -1,4 +1,4 @@
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.adapters.db.repository import PriceRepository
@@ -7,8 +7,11 @@ from src.adapters.entsoe.client import EntsoEClient
 from src.application.fetch_day_ahead_prices import FetchDayAheadPricesUseCase
 
 
-def get_entsoe_client() -> EntsoEClient:
-    return EntsoEClient()
+def get_entsoe_client(request: Request) -> EntsoEClient:
+    # entsoe_http_client is the one AsyncClient created for the app's lifetime
+    # (see src/main.py lifespan) - reused across requests for connection
+    # pooling rather than opened fresh here.
+    return EntsoEClient(http_client=request.app.state.entsoe_http_client)
 
 
 async def get_price_repository(

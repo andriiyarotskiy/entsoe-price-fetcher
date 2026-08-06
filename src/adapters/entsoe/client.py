@@ -48,9 +48,9 @@ def _is_retryable(exc: BaseException) -> bool:
 class EntsoEClient(EntsoEClientPort):
     """Adapter for the ENTSO-E Transparency Platform day-ahead price endpoint."""
 
-    def __init__(self, api_key: str | None = None, timeout: float = 30.0) -> None:
+    def __init__(self, http_client: httpx.AsyncClient, api_key: str | None = None) -> None:
+        self._http_client = http_client
         self._api_key = api_key or settings.entsoe_api_key.get_secret_value()
-        self._timeout = timeout
 
     @retry(
         retry=retry_if_exception(_is_retryable),
@@ -59,9 +59,8 @@ class EntsoEClient(EntsoEClientPort):
         before_sleep=before_sleep_log(logger, logging.WARNING),
         reraise=True,
     )
-    async def _request(self, params: dict[str, str]) -> str:                
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
-            response = await client.get(ENTSOE_API_URL, params=params)
+    async def _request(self, params: dict[str, str]) -> str:
+        response = await self._http_client.get(ENTSOE_API_URL, params=params)
         if response.status_code >= 400:
             raise EntsoEHttpError(response.status_code, response.text)
         return response.text

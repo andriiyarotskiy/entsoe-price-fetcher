@@ -31,10 +31,19 @@ async def sync_prices(
 ) -> dict[str, FetchResultOut]:
     """Fetch and store the previous month's day-ahead prices for every registered market."""
     results = await use_case.execute()
-    return {
+    response = {
         country_code: FetchResultOut(status=result.status, detail=result.detail)
         for country_code, result in results.items()
     }
+    if response and all(result.status == "failed" for result in response.values()):
+        # Every market failed - nothing was synced this run (e.g. ENTSO-E is
+        # down or unreachable). A 200 here would tell callers the sync
+        # succeeded, so surface it as an upstream failure instead.
+        raise HTTPException(
+            status_code=502,
+            detail={code: result.model_dump() for code, result in response.items()},
+        )
+    return response
 
 
 tzinfo_example = ZoneInfo("Europe/Madrid")
