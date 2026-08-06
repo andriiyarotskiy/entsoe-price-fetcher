@@ -3,8 +3,9 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from xml.etree import ElementTree as ET
 
-from src.adapters.entsoe.constants import parse_resolution
 from src.domain.entities import DayAheadPrice
+
+from .constants import parse_resolution
 
 logger = logging.getLogger(__name__)
 

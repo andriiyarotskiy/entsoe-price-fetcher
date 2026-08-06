@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, field_validator, model_validator
 
-from src.domain.markets import MARKETS
+from .markets import MARKETS
 
 
 class DayAheadPrice(BaseModel):

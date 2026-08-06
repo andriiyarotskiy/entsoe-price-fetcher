@@ -3,11 +3,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from src.adapters.api.dependencies import get_fetch_use_case, get_price_repository
-from src.adapters.api.schemas import DayAheadPriceOut, FetchResultOut
 from src.adapters.db.repository import PriceRepository
 from src.application.fetch_day_ahead_prices import FetchDayAheadPricesUseCase
 from src.domain.markets import to_local
+
+from ..dependencies import get_fetch_use_case, get_price_repository
+from .schemas import DayAheadPriceOut, FetchResultOut
 
 router = APIRouter(prefix="/prices", tags=["prices"])
 
@@ -24,8 +25,8 @@ def _require_aware(value: datetime | None, param_name: str) -> None:
         )
 
 
-@router.post("/fetch")
-async def fetch_prices(
+@router.post("/sync")
+async def sync_prices(
     use_case: FetchDayAheadPricesUseCase = Depends(get_fetch_use_case),
 ) -> dict[str, FetchResultOut]:
     """Fetch and store the previous month's day-ahead prices for every registered market."""
@@ -37,6 +38,8 @@ async def fetch_prices(
 
 
 tzinfo_example = ZoneInfo("Europe/Madrid")
+example_start_time = datetime(2026, 7, 1, tzinfo=tzinfo_example)
+example_end_time = datetime(2026, 8, 1, tzinfo=tzinfo_example)
 
 
 @router.get("", response_model=list[DayAheadPriceOut])
@@ -46,13 +49,13 @@ async def list_prices(
     ),
     start: datetime | None = Query(
         None,
-        json_schema_extra={"example": datetime(2026, 7, 1, tzinfo=tzinfo_example)},
+        json_schema_extra={"example": example_start_time},
         description="Start of the time range (inclusive). Must include a UTC offset.",
     ),
     end: datetime | None = Query(
         None,
         description="End of the time range (exclusive). Must include a UTC offset.",
-        json_schema_extra={"example": datetime(2026, 8, 1, tzinfo=tzinfo_example)},
+        json_schema_extra={"example": example_end_time},
     ),
     repository: PriceRepository = Depends(get_price_repository),
 ) -> list[DayAheadPriceOut]:

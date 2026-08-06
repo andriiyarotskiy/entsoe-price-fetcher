@@ -36,11 +36,11 @@ def compute_previous_month_range(
     first_of_current_month = today.replace(day=1)
 
     if first_of_current_month.month == 1:
-        prev_year, prev_month = first_of_current_month.year - 1, 12
+        year, month = first_of_current_month.year - 1, 12
     else:
-        prev_year, prev_month = first_of_current_month.year, first_of_current_month.month - 1
+        year, month = first_of_current_month.year, first_of_current_month.month - 1
 
-    start_local = datetime(prev_year, prev_month, 1, tzinfo=tz)
+    start_local = datetime(year, month, 1, tzinfo=tz)
     end_local = datetime(first_of_current_month.year, first_of_current_month.month, 1, tzinfo=tz)
     return start_local.astimezone(UTC), end_local.astimezone(UTC)
 

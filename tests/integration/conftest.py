@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from src.adapters.db.models import Base, DayAheadPriceModel
+from src.adapters.db.base import Base
+from src.adapters.db.models import DayAheadPriceModel
 
 # A separate database from dev/prod, so integration tests never touch real
 # data. Schema is created straight from the models rather than via `alembic

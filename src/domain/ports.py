@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
 
-from src.domain.entities import DayAheadPrice
+from .entities import DayAheadPrice
 
 
 class EntsoEClientPort(ABC):

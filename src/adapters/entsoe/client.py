@@ -10,11 +10,12 @@ from tenacity import (
     wait_exponential,
 )
 
-from src.adapters.entsoe.constants import EIC_CODES
-from src.adapters.entsoe.parser import parse_day_ahead_prices
 from src.config import settings
 from src.domain.entities import DayAheadPrice
 from src.domain.ports import EntsoEClientPort
+
+from .constants import EIC_CODES
+from .parser import parse_day_ahead_prices
 
 logger = logging.getLogger(__name__)
 

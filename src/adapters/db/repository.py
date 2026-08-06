@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.adapters.db.models import DayAheadPriceModel
 from src.domain.entities import DayAheadPrice
 from src.domain.ports import PriceRepositoryPort
+
+from .models import DayAheadPriceModel
 
 logger = logging.getLogger(__name__)
 
