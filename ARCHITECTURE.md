@@ -29,15 +29,15 @@ src/
 │           └── schemas.py
 ├── config.py                  # pydantic-settings
 └── main.py                     # FastAPI app factory
-scripts/run_fetch.py             # CLI entrypoint, calls the same use-case as the API
+scripts/run_sync.py             # CLI entrypoint, calls the same use-case as the API
 alembic/                          # migrations
 tests/{unit,integration,fixtures}/
 ```
 
 The use-case depends only on the `abc.ABC` ports in `domain/ports.py`, never on `EntsoEClient` or
 `PriceRepository` directly - those are swapped in at the FastAPI/CLI boundary
-(`adapters/api/dependencies.py`, `scripts/run_fetch.py`). This is the actual point of hexagonal
-architecture here: the CLI script and the `POST /prices/fetch` endpoint are two thin adapters
+(`adapters/api/dependencies.py`, `scripts/run_sync.py`). This is the actual point of hexagonal
+architecture here: the CLI script and the `POST /api/v1/prices/sync` endpoint are two thin adapters
 around one piece of orchestration logic, not two implementations of it.
 
 ## Parsing ENTSO-E's XML: the `curveType=A03` gap
@@ -122,13 +122,13 @@ calendar month" window is therefore computed **per market, in that market's own 
 timezone** (`compute_previous_month_range` in `fetch_day_ahead_prices.py`, reading `Market.timezone`),
 then converted to UTC only for the ENTSO-E query parameters. On the way out, `domain/markets.py:to_local()`
 is the one explicit, unit-tested place a UTC instant is converted back to a market's local wall
-clock (via `country_code` → `Market.timezone`) - `GET /prices` uses it so API responses show each
+clock (via `country_code` → `Market.timezone`) - `GET /api/v1/prices` uses it so API responses show each
 row in its own market's local time, per the business case's explicit requirement (each market's
 local TZ, timestamps timezone-aware).
 
 **Composite primary key `(country_code, timestamp)`, not a surrogate id.** Nothing references
 these rows by id; the composite key gives the same idempotency guarantee via
-`INSERT ... ON CONFLICT DO UPDATE` and doubles as the natural index for the `GET /prices` filter.
+`INSERT ... ON CONFLICT DO UPDATE` and doubles as the natural index for the `GET /api/v1/prices` filter.
 
 **No `price >= 0` constraint.** EU day-ahead prices legitimately go negative during high
 renewable output (confirmed in the real data pulled during development). `currency` is checked
@@ -137,8 +137,8 @@ are all Eurozone, anything other than `EUR` for them would signal a real parsing
 normal data.
 
 **No Celery/Redis/APScheduler.** This fetches a bounded amount of data (3 countries × 1 month)
-on demand, not a high-frequency production pipeline. `POST /prices/fetch` and
-`scripts/run_fetch.py` both call the same use-case with no arguments. A production scheduler
+on demand, not a high-frequency production pipeline. `POST /api/v1/prices/sync` and
+`scripts/run_sync.py` both call the same use-case with no arguments. A production scheduler
 (cron, APScheduler, Celery beat) is one line pointed at either of those - deliberately not built
 here; see "Out of scope" below.
 
@@ -197,7 +197,7 @@ because they weren't thought about:
   take-home task; results are logged instead.
 - **Volumes or any market data beyond day-ahead prices** - explicitly out of scope per the
   business case's clarifying answers.
-- **Pagination on `GET /prices`.** At most a few thousand rows for this dataset; not worth the
+- **Pagination on `GET /api/v1/prices`.** At most a few thousand rows for this dataset; not worth the
   complexity yet.
 - **Auth on our own API.** Only the ENTSO-E API key (never committed, loaded from `.env` as a
   `SecretStr`) needs protecting here.

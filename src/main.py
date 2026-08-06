@@ -25,5 +25,5 @@ app.include_router(router, prefix="/api/v1")
 
 
 @app.get("/health")
-async def root():
+async def health_check():
     return {"status": "ok!"}

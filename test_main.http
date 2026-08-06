@@ -1,16 +1,16 @@
 # Test your FastAPI endpoints
 
-POST http://127.0.0.1:8000/prices/fetch
+POST http://127.0.0.1:8000/api/v1/prices/sync
 Accept: application/json
 
 ###
 
-GET http://127.0.0.1:8000/prices
+GET http://127.0.0.1:8000/api/v1/prices
 Accept: application/json
 
 ###
 
-GET http://127.0.0.1:8000/prices?country_code=PT
+GET http://127.0.0.1:8000/api/v1/prices?country_code=PT
 Accept: application/json
 
 ###

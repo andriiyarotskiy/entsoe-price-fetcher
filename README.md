@@ -30,13 +30,13 @@ docker compose up -d               # starts Postgres + the API, runs migrations 
 Trigger a fetch (previous calendar month, all three countries):
 
 ```bash
-curl -X POST http://localhost:8000/prices/fetch
+curl -X POST http://localhost:8000/api/v1/prices/sync
 ```
 
 Read stored prices (optionally filtered):
 
 ```bash
-curl "http://localhost:8000/prices?country_code=PT"
+curl "http://localhost:8000/api/v1/prices?country_code=PT"
 ```
 
 Interactive API docs: http://localhost:8000/docs
@@ -52,11 +52,39 @@ uv run uvicorn src.main:app --reload
 
 ## Run the fetch as a CLI script
 
-Same use-case as `POST /prices/fetch`, no running API needed:
+Same use-case as `POST /api/v1/prices/sync`, no running API needed:
 
 ```bash
-uv run python -m scripts.run_fetch
+uv run python -m scripts.run_sync
 ```
+
+## `POSTGRES_HOST`: `localhost` vs `db`
+
+Postgres runs in Docker, but where the *Python process* runs determines which hostname
+resolves:
+
+- **`localhost`** - when Python runs directly on the host machine (`uv run` scripts,
+  `uv run uvicorn`, `uv run pytest`, `alembic upgrade`, a PyCharm run config). Postgres's port
+  is published to the host (`5432:5432` in `docker-compose.yml`), so `localhost:5432` reaches it
+  from outside Docker.
+- **`db`** - only when the Python process itself runs inside the Compose network (e.g.
+  `docker compose run app ...`, or the `app` service itself). Docker's internal DNS resolves
+  `db` to the Postgres container there. Used from the host, `db` doesn't resolve at all -
+  `socket.gaierror`, not a code bug.
+
+Two working ways to run `scripts/run_sync.py`:
+
+```bash
+# On the host - .env has POSTGRES_HOST=localhost
+uv run python -m scripts.run_sync
+
+# Inside Docker - app's POSTGRES_HOST=db is already set via docker-compose.yml's environment block
+docker compose run --rm app python -m scripts.run_sync
+```
+
+In a real deployment, `POSTGRES_HOST` comes from the deployment environment (orchestrator
+secrets/config, or a managed database's hostname) rather than a committed `.env` file - `.env` is
+for local development only and stays out of version control (already in `.gitignore`).
 
 ## Tests
 

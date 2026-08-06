@@ -11,7 +11,12 @@ def get_entsoe_client(request: Request) -> EntsoEClient:
     # entsoe_http_client is the one AsyncClient created for the app's lifetime
     # (see src/main.py lifespan) - reused across requests for connection
     # pooling rather than opened fresh here.
-    return EntsoEClient(http_client=request.app.state.entsoe_http_client)
+    http_client = getattr(request.app.state, "entsoe_http_client", None)
+    if http_client is None:
+        raise RuntimeError(
+            "EntsoE HTTP client not initialized — app was not started via lifespan"
+        )
+    return EntsoEClient(http_client=http_client)
 
 
 async def get_price_repository(

@@ -1,6 +1,8 @@
 import asyncio
 import sys
 
+import httpx
+
 from src.adapters.db.repository import PriceRepository
 from src.adapters.db.session import async_session_factory
 from src.adapters.entsoe.client import EntsoEClient
@@ -11,10 +13,11 @@ configure_logging()
 
 
 async def main() -> int:
-    client = EntsoEClient()
-    async with async_session_factory() as session:
-        use_case = FetchDayAheadPricesUseCase(client, PriceRepository(session))
-        results = await use_case.execute()
+    async with httpx.AsyncClient(timeout=30.0) as http_client:
+        client = EntsoEClient(http_client=http_client)
+        async with async_session_factory() as session:
+            use_case = FetchDayAheadPricesUseCase(client, PriceRepository(session))
+            results = await use_case.execute()
 
     failed = False
     for country_code, result in results.items():

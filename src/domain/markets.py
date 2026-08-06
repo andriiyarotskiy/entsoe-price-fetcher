@@ -23,6 +23,24 @@ MARKETS: dict[str, Market] = {
 }
 
 
+class UnknownMarketError(ValueError):
+    pass
+
+
+def require_market(country_code: str) -> Market:
+    """The single lookup point for MARKETS membership.
+
+    Every layer that needs to know whether a country_code is a registered
+    market (domain validation, timezone reconstruction, ...) should go
+    through this instead of querying MARKETS directly, so an unregistered
+    code always fails the same domain-meaningful way.
+    """
+    market = MARKETS.get(country_code)
+    if market is None:
+        raise UnknownMarketError(f"Unknown market: {country_code!r}")
+    return market
+
+
 def to_local(instant: datetime, country_code: str) -> datetime:
     """Reconstruct a market's local wall-clock time from a stored UTC instant.
 
@@ -31,4 +49,4 @@ def to_local(instant: datetime, country_code: str) -> datetime:
     tested place that reconstruction happens, so it never silently defaults
     to "everything is UTC".
     """
-    return instant.astimezone(MARKETS[country_code].timezone)
+    return instant.astimezone(require_market(country_code).timezone)

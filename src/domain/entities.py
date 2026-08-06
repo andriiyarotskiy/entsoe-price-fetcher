@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, field_validator, model_validator
 
-from .markets import MARKETS
+from .markets import require_market
 
 
 class DayAheadPrice(BaseModel):
@@ -24,9 +24,7 @@ class DayAheadPrice(BaseModel):
 
     @model_validator(mode="after")
     def country_and_currency_must_match_a_registered_market(self) -> "DayAheadPrice":
-        market = MARKETS.get(self.country_code)
-        if market is None:
-            raise ValueError(f"Unknown market: {self.country_code!r}")
+        market = require_market(self.country_code)
         if self.currency != market.currency:
             raise ValueError(
                 f"Unexpected currency {self.currency!r} for {self.country_code}, "
